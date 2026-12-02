@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>醫療一期-柴油發電機每週巡檢系統</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 QRCode.js 用於產生巡檢 QR Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f1f5f9;
+        }
+        /* 自定義平滑滾動與隱藏滾動條 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 按鈕點擊微動畫 */
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-24">
+
+    <!-- 頂部導航列 -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-emerald-500 p-2 rounded-lg text-slate-900">
+                    <!-- 發電機/閃電圖示 -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold leading-tight tracking-wide">全院區・發電機巡檢</h1>
+                    <p class="text-xs text-slate-400">每週定期維護與試運轉紀錄</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <!-- QR Code 產生器按鈕 -->
+                <button onclick="openQrModal()" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 hover:text-white transition btn-press" title="產生各機組專屬 QR Code">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                </button>
+                <!-- 歷史紀錄按鈕 -->
+                <button onclick="toggleHistoryView()" id="historyBtn" class="relative px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-medium text-slate-200 flex items-center space-x-1.5 transition btn-press">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <span>紀錄</span>
+                    <span id="recordCount" class="bg-emerald-500 text-slate-950 text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要巡檢表單視圖 -->
+    <main id="inspectionView" class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+        <!-- 基本資訊與機組選擇卡片 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">基本巡檢資訊</span>
+                <span id="currentDateDisplay" class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full"></span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">巡檢人員 <span class="text-rose-500">*</span></label>
+                    <div class="relative">
+                        <select id="inspectorName" class="w-full appearance-none px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition pr-8">
+                            <option value="" disabled selected>請選擇巡檢人員</option>
+                            <option value="2179 鄭智漢">2179 鄭智漢</option>
+                            <option value="10288 李錫彬">10288 李錫彬</option>
+                            <option value="16345 籃俊清">16345 籃俊清</option>
+                            <option value="16445 黃志聖">16445 黃志聖</option>
+                            <option value="16545 洪榮華">16545 洪榮華</option>
+                            <option value="17177 陳振家">17177 陳振家</option>
+                            <option value="17137 吳沛霖">17137 吳沛霖</option>
+                            <option value="19995 林鈺鑫">19995 林鈺鑫</option>
+                            <option value="20607 王薪詠">20607 王薪詠</option>
+                            <option value="20653 李柏諺">20653 李柏諺</option>
+                            <option value="20969 黃文宏">20969 黃文宏</option>
+                            <option value="21027 吳皇霖">21027 吳皇霖</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">巡檢日期</label>
+                    <input type="date" id="inspectionDate" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                </div>
+            </div>
+
+            <!-- 設備/機組切換選單 (支援 URL 參數 ?unit=xxx 自動帶入) -->
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1.5">選擇巡檢設備 (棟別 / 樓層，掃描專屬 QR Code 可自動鎖定)</label>
+                <div class="relative">
+                    <select id="unitSelect" onchange="selectUnit(this.value)" class="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition pr-10">
+                        <option value="MAIN_B1_3">總院大樓 - B1F 三期</option>
+                        <option value="MAIN_8F_1" selected>總院大樓 - 8F 一期</option>
+                        <option value="MAIN_8F_2">總院大樓 - 8F 二期</option>
+                        <option value="MATERNAL_B1">婦幼大樓 - B1F</option>
+                        <option value="OPD_RF">門診大樓 - RF</option>
+                        <option value="EYE_1F">眼科大樓 - 1F</option>
+                        <option value="HEALTH_RF">健檢大樓 - RF</option>
+                        <option value="YANPING_A_B1">延平大樓(A) - B1F</option>
+                        <option value="YANPING_B_B1">延平大樓(B) - B1F</option>
+                        <option value="NANPING_A_RF">南平大樓(A) - RF</option>
+                        <option value="NANPING_B_RF">南平大樓(B) - RF</option>
+                        <option value="MED5_RF">第五醫療 - RF</option>
+                        <option value="RESEARCH_RF">研究大樓 - RF</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 快速操作與進度列 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between mb-2">
+                <div>
+                    <h2 id="currentUnitTitle" class="text-sm font-bold text-slate-800">總院大樓 8F 一期 柴油發電機 (每週保養項目)</h2>
+                    <p class="text-xs text-slate-500" id="progressText">已完成 0 / 11 項檢查</p>
+                </div>
+                <button type="button" onclick="markAllNormal()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition flex items-center space-x-1 btn-press">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span>一鍵全正常</span>
+                </button>
+            </div>
+            <!-- 進度條 -->
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div id="progressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </section>
+
+        <!-- 動態生成的每週檢查清單 -->
+        <section id="checklistContainer" class="space-y-2.5">
+            <!-- 由 JavaScript 動態渲染檢查項目 -->
+        </section>
+
+        <!-- 無載試運轉數據抄錄 (僅在選擇發電機 1~3 號機時顯示) -->
+        <section id="telemetrySection" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">試運轉儀表數值抄錄</span>
+                <span class="text-[11px] text-slate-400">無載運轉 5-10 分鐘</span>
+            </div>
+            
+            <!-- 三相發電電壓 (AC V) -->
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1.5">發電電壓 三相 (AC V)</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="relative">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">R-S</span>
+                        <input type="number" step="1" id="metricVoltageRS" placeholder="380" class="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="relative">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">S-T</span>
+                        <input type="number" step="1" id="metricVoltageST" placeholder="380" class="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="relative">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">T-R</span>
+                        <input type="number" step="1" id="metricVoltageTR" placeholder="380" class="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 三相電流 (A) -->
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1.5">輸出電流 三相 (A)</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="relative">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">R相</span>
+                        <input type="number" step="0.1" id="metricCurrentR" placeholder="0.0" class="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="relative">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">S相</span>
+                        <input type="number" step="0.1" id="metricCurrentS" placeholder="0.0" class="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="relative">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">T相</span>
+                        <input type="number" step="0.1" id="metricCurrentT" placeholder="0.0" class="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+        <!-- 整體備註與每週巡檢現場照片上傳 (最多 4 張) -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">每週巡檢異常說明 / 備註</label>
+            <textarea id="generalNotes" rows="2" placeholder="若有每週巡檢異常項目或補充說明，請在此填寫..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="text-xs font-medium text-slate-600">每週巡檢現場照片上傳 (最多 4 張)</label>
+                    <span id="weeklyPhotoCountText" class="text-[11px] text-slate-400">已選 0 / 4 張</span>
+                </div>
+                <input type="file" id="weeklyPhotoInput" accept="image/*" multiple class="hidden" onchange="handleWeeklyPhotoUpload(event)">
+                <div class="grid grid-cols-4 gap-2" id="weeklyPhotoPreviewGrid">
+                    <button type="button" onclick="triggerWeeklyPhotoInput()" id="addWeeklyPhotoBtn" class="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/50 flex flex-col items-center justify-center text-slate-500 hover:text-emerald-600 transition btn-press">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                            <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                        <span class="text-[10px] font-bold">拍照/上傳</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 保養、維修、補油與現場拍照紀錄 (最多 6 張) -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-sky-700 block">保養 / 維修 / 補油 紀錄</span>
+                    <span class="text-[11px] text-slate-400">分開建檔與儲存，不與每週巡檢混雜</span>
+                </div>
+                <span class="text-[11px] text-slate-400">支援相機直接拍攝</span>
+            </div>
+
+            <!-- 作業類型多選標籤 -->
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1.5">作業項目 (可複選)</label>
+                <div class="flex flex-wrap gap-2" id="workTypeTags">
+                    <button type="button" onclick="toggleWorkTag('定期保養')" data-tag="定期保養" class="work-tag px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-transparent transition btn-press">
+                        🔧 定期保養
+                    </button>
+                    <button type="button" onclick="toggleWorkTag('故障維修')" data-tag="故障維修" class="work-tag px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-transparent transition btn-press">
+                        🛠️ 故障維修
+                    </button>
+                    <button type="button" onclick="toggleWorkTag('柴油補油')" data-tag="柴油補油" class="work-tag px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-transparent transition btn-press">
+                        ⛽ 柴油補油
+                    </button>
+                </div>
+            </div>
+
+            <!-- 補油量輸入框 (勾選柴油補油時自動展開) -->
+            <div id="fuelRefillBox" class="hidden bg-amber-50/70 border border-amber-200/80 rounded-xl p-3">
+                <label class="block text-xs font-bold text-amber-900 mb-1">⛽ 本次柴油補油量 (公升 / L)</label>
+                <input type="number" step="0.1" id="fuelRefillLiters" placeholder="請輸入本次補充公升數，例如: 150" class="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <!-- 保養/維修/補油 說明 -->
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">保養 / 維修 / 補油 內容說明</label>
+                <textarea id="workNotes" rows="2" placeholder="請填寫保養項目、維修更換零件或補油單號等說明..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+            </div>
+
+            <!-- 圖片上傳與相機拍攝區 (最多 6 張) -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="text-xs font-medium text-slate-600">現場照片上傳 (最多 6 張)</label>
+                    <span id="photoCountText" class="text-[11px] text-slate-400">已選 0 / 6 張</span>
+                </div>
+                
+                <!-- 隱藏的檔案輸入框 (支援手機直接拍照或選圖) -->
+                <input type="file" id="photoInput" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)">
+                
+                <div class="grid grid-cols-4 gap-2" id="photoPreviewGrid">
+                    <!-- 拍照/新增按鈕 -->
+                    <button type="button" onclick="triggerPhotoInput()" id="addPhotoBtn" class="aspect-square rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-500 hover:bg-sky-50/50 flex flex-col items-center justify-center text-slate-500 hover:text-sky-600 transition btn-press">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                            <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                        <span class="text-[10px] font-bold">拍照/上傳</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 儲存「保養 / 維修 / 補油」紀錄按鈕 -->
+            <button type="button" onclick="submitWorkRecord()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center space-x-1.5 btn-press">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                <span>儲存「保養 / 維修 / 補油」紀錄</span>
+            </button>
+        </section>
+
+        <!-- 獨立安全確認：測試完畢切換開關復歸 AUTO (置於最下方) -->
+        <section id="autoSwitchSection" class="bg-amber-50/90 rounded-2xl p-4 shadow-sm border-2 border-amber-300 space-y-2.5">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center space-x-1">
+                    <span>⚠️ 離開機房前最終安全確認</span>
+                </span>
+                <span class="text-[11px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">必填</span>
+            </div>
+            <label for="autoSwitchConfirm" class="flex items-start space-x-3 cursor-pointer select-none pt-1">
+                <input type="checkbox" id="autoSwitchConfirm" class="mt-0.5 w-5 h-5 rounded border-amber-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0">
+                <div class="text-sm">
+                    <span class="font-bold text-slate-900 block">測試完畢切換開關復歸「自動(AUTO)」</span>
+                    <span class="text-xs text-slate-600 block mt-0.5">停機冷卻後，已確認控制盤及切換開關皆已切回 AUTO 待機狀態</span>
+                </div>
+            </label>
+        </section>
+    </main>
+
+    <!-- 歷史紀錄與匯出視圖 (預設隱藏) -->
+    <main id="historyView" class="max-w-lg mx-auto px-4 pt-4 space-y-4 hidden">
+        <div class="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+            <div>
+                <h2 class="text-base font-bold text-slate-800">歷史紀錄查詢與匯出</h2>
+                <p class="text-xs text-slate-500">已分開管理「每週巡檢紀錄」與「保養/維修/補油紀錄」</p>
+            </div>
+            <button onclick="toggleHistoryView()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                返回巡檢
+            </button>
+        </div>
+
+        <!-- 分頁切換：每週巡檢紀錄 vs 保養/維修/補油紀錄 -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-200/70 p-1 rounded-2xl">
+            <button type="button" id="tabWeeklyRecords" onclick="switchHistoryTab('weekly')" class="py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition">
+                📋 每週巡檢紀錄 (<span id="weeklyTabCount">0</span>)
+            </button>
+            <button type="button" id="tabWorkRecords" onclick="switchHistoryTab('work')" class="py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                🔧 保養/維修/補油 (<span id="workTabCount">0</span>)
+            </button>
+        </div>
+
+        <!-- 匯出與分享工具列 -->
+        <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportToCSV()" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center justify-center space-x-1.5 transition btn-press">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span id="exportCsvBtnLabel">匯出每週巡檢 CSV</span>
+            </button>
+            <button onclick="copySummaryText()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm flex items-center justify-center space-x-1.5 transition btn-press">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>複製 LINE 回報文字</span>
+            </button>
+        </div>
+
+        <!-- 紀錄列表容器 -->
+        <div id="historyListContainer" class="space-y-3">
+            <!-- 由 JS 動態生成 -->
+        </div>
+    </main>
+
+    <!-- 底部固定操作列 -->
+    <div id="bottomActionBar" class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 p-3 z-20">
+        <div class="max-w-lg mx-auto flex items-center space-x-3">
+            <button type="button" onclick="resetCurrentForm()" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-sm font-bold transition btn-press">
+                重置
+            </button>
+            <button type="button" onclick="submitInspection()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition flex items-center justify-center space-x-2 btn-press">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                <span>完成並儲存本次巡檢</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- QR Code 產生器彈窗 (方便列印張貼於各機組) -->
+    <div id="qrModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-800">機組專屬巡檢 QR Code</h3>
+                <button onclick="closeQrModal()" class="p-1.5 bg-slate-100 rounded-full text-slate-500 hover:text-slate-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            
+            <p class="text-xs text-slate-500 leading-relaxed">
+                選擇對應棟別與樓層產生專屬網址 QR Code，列印張貼於現場，人員手機掃描後將自動切換至該機組巡檢表：
+            </p>
+
+            <div>
+                <select id="qrUnitSelect" onchange="generateUnitQr(this.value)" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="MAIN_B1_3">總院大樓 - B1F 三期</option>
+                    <option value="MAIN_8F_1">總院大樓 - 8F 一期</option>
+                    <option value="MAIN_8F_2">總院大樓 - 8F 二期</option>
+                    <option value="MATERNAL_B1">婦幼大樓 - B1F</option>
+                    <option value="OPD_RF">門診大樓 - RF</option>
+                    <option value="EYE_1F">眼科大樓 - 1F</option>
+                    <option value="HEALTH_RF">健檢大樓 - RF</option>
+                    <option value="YANPING_A_B1">延平大樓(A) - B1F</option>
+                    <option value="YANPING_B_B1">延平大樓(B) - B1F</option>
+                    <option value="NANPING_A_RF">南平大樓(A) - RF</option>
+                    <option value="NANPING_B_RF">南平大樓(B) - RF</option>
+                    <option value="MED5_RF">第五醫療 - RF</option>
+                    <option value="RESEARCH_RF">研究大樓 - RF</option>
+                </select>
+            </div>
+
+            <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-2xl p-5">
+                <div id="qrcodeContainer" class="bg-white p-3 rounded-xl shadow-sm"></div>
+                <p id="qrLabel" class="mt-3 text-sm font-bold text-slate-800">總院大樓 - 8F 一期</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">每週定期維護手機掃描巡檢</p>
+            </div>
+
+            <button onclick="closeQrModal()" class="w-full py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold">
+                關閉視窗
+            </button>
+        </div>
+    </div>
+
+    <!-- 圖片全螢幕放大檢視彈窗 -->
+    <div id="imageViewerModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 hidden flex flex-col items-center justify-center p-4" onclick="closeImageViewer()">
+        <div class="w-full max-w-lg flex justify-end mb-2">
+            <button type="button" onclick="closeImageViewer()" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-full text-xs font-bold">
+                ✕ 關閉預覽
+            </button>
+        </div>
+        <img id="viewerImage" src="" alt="現場紀錄照片" class="max-w-full max-h-[80vh] rounded-2xl shadow-2xl object-contain" onclick="event.stopPropagation()">
+    </div>
+
+    <!-- 自定義提示訊息框 (取代 alert) -->
+    <div id="toastNotification" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 opacity-0 pointer-events-none">
+        <div id="toastContent" class="bg-slate-800 text-white px-4 py-2.5 rounded-full shadow-lg text-xs font-medium flex items-center space-x-2">
+            <span id="toastIcon">✓</span>
+            <span id="toastMessage">訊息提示</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 依據「發電機.xlsx」及全院區各棟別柴油發電機維護規範整理的每週保養與測試項目
+         * 註：測試完畢切換開關復歸「自動(AUTO)」已獨立置於表單最下方作為最終安全確認
+         */
+        const WEEKLY_ITEMS_MAIN_HOSPITAL = [
+            { id: 'w1', title: '1. 機油油位及冷卻水水位檢查', desc: '確認機油尺油位在上下限之間，水箱及副水箱水位正常', category: '油水系統' },
+            { id: 'w2', title: '2. 檢視潤滑油、燃油、冷卻水是否洩漏', desc: '巡視機體下方、管路接頭、水泵及油底殼有無滲漏痕跡', category: '油水系統' },
+            { id: 'w3', title: '3. 燃油箱油位檢查與燃油管路確認', desc: '確認日用油箱及儲油槽油位充足，油閥開關位置正確', category: '燃油系統' },
+            { id: 'w4', title: '4. 檢查空氣濾清器指示器及進氣管路', desc: '確認空濾阻塞指示器未跳脫，進氣軟管無龜裂鬆脫', category: '進排氣系統' },
+            { id: 'w5', title: '5. 檢查油水分離器與排放積水', desc: '檢視油水分離器視窗有無沉澱物或積水，並視需要洩水', category: '燃油系統' },
+            { id: 'w6', title: '6. 電瓶液位、樁頭及浮充狀態檢查', desc: '確認電瓶樁頭清潔緊固無氧化，充電器浮充電壓與電流正常', category: '電氣啟動' },
+            { id: 'w7', title: '7. 冷卻水加熱器 (保溫器) 運作檢查', desc: '確認缸體水套保溫器正常加熱，維持待機溫度', category: '冷卻系統' },
+            { id: 'w8', title: '8. 機組外觀、機房環境及進排風百葉檢查', desc: '確認機房內無雜物堆放，進排風百葉與排煙管路正常', category: '外觀環境' },
+            { id: 'w9', title: '9. 手動/無載試運轉啟動測試', desc: '啟動運轉約 5~10 分鐘，確認啟動馬達與運轉順暢', category: '試運轉測試' },
+            { id: 'w10', title: '10. 運轉中儀表數值監測', desc: '確認機油壓力、冷卻水溫、三相電壓、頻率及轉速皆在正常範圍', category: '試運轉測試' },
+            { id: 'w11', title: '11. 運轉中異音、震動及排煙狀態', desc: '聆聽有無異常敲擊或摩擦聲、觀察排煙顏色與機體震動正常', category: '試運轉測試' }
+        ];
+
+        const WEEKLY_ITEMS_BRANCH_BLDG = [
+            { id: 'b1', title: '1. 機油油位及冷卻水水位檢查', desc: '確認機油尺油位在上下限之間，水箱冷卻液位正常', category: '油水系統' },
+            { id: 'b2', title: '2. 檢視機油、柴油、冷卻水有無滲漏', desc: '檢查機體四周、油管、水管及地面有無油漬或水漬', category: '油水系統' },
+            { id: 'b3', title: '3. 燃油箱油位及油表指示檢查', desc: '確認油箱存量充足，油位表與油路閥門狀態正常', category: '燃油系統' },
+            { id: 'b4', title: '4. 空氣濾清器指示器及進排風檢查', desc: '確認空濾指示器無阻塞警示，機房通風百葉暢通', category: '進排氣系統' },
+            { id: 'b5', title: '5. 油水分離器積水檢視與洩水', desc: '檢查油水分離器杯內有無水分或雜質，必要時排放積水', category: '燃油系統' },
+            { id: 'b6', title: '6. 電瓶液位、接線樁頭及充電器狀態', desc: '確認電瓶樁頭無鬆動/氧化物，充電指示燈與浮充電壓正常', category: '電氣啟動' },
+            { id: 'b7', title: '7. 水套加熱器 (保溫器) 溫度確認', desc: '確認保溫器正常運作，機體保持適當預熱溫度', category: '冷卻系統' },
+            { id: 'b8', title: '8. 機組外觀、控制盤指示燈及機房整潔', desc: '確認控制盤無異常警報燈號，機房環境整潔無易燃物', category: '外觀環境' },
+            { id: 'b9', title: '9. 手動/無載試運轉啟動測試', desc: '執行無載試運轉約 5~10 分鐘，確認啟動與運轉穩定', category: '試運轉測試' },
+            { id: 'b10', title: '10. 運轉中儀表數值抄錄與確認', desc: '檢視機油壓力、水溫、三相電壓、電流與頻率數值正常', category: '試運轉測試' },
+            { id: 'b11', title: '11. 運轉中異音、震動及排氣煙色檢查', desc: '確認無異常聲響、劇烈震動或濃黑/白煙排放', category: '試運轉測試' }
+        ];
+
+        const WEEKLY_ITEMS_RESEARCH_MED5 = [
+            { id: 'r1', title: '1. 機油油位及冷卻水水位檢查', desc: '確認機油尺油位正常，散熱水箱與副水箱水位充足', category: '油水系統' },
+            { id: 'r2', title: '2. 檢視潤滑油、燃油、冷卻水是否洩漏', desc: '檢視引擎本體、管路接頭、散熱器及油底殼無滲漏', category: '油水系統' },
+            { id: 'r3', title: '3. 燃油箱油位檢查', desc: '確認燃油箱油位充足，供油管路無阻塞或滲油', category: '燃油系統' },
+            { id: 'r4', title: '4. 空氣濾清器指示器檢查', desc: '確認空濾指示器未達更換警示位置', category: '進排氣系統' },
+            { id: 'r5', title: '5. 油水分離器檢查與排水', desc: '檢查油水分離器有無積水，適時排出水分', category: '燃油系統' },
+            { id: 'r6', title: '6. 電瓶樁頭、液位及浮充狀態檢查', desc: '確認電瓶樁頭緊固無鏽蝕，電瓶充電器運作正常', category: '電氣啟動' },
+            { id: 'r7', title: '7. 冷卻水加熱器 (保溫器) 運作檢查', desc: '確認缸體保溫器正常作動，維持待機溫度', category: '冷卻系統' },
+            { id: 'r8', title: '8. 機組外觀、百葉窗及機房安全檢查', desc: '確認機房通風百葉開啟/運作正常，無雜物阻擋', category: '外觀環境' },
+            { id: 'r9', title: '9. 手動/無載試運轉啟動測試', desc: '啟動無載試運轉約 5~10 分鐘，測試啟動與運轉狀況', category: '試運轉測試' },
+            { id: 'r10', title: '10. 運轉中儀表數值監測', desc: '確認機油壓力、冷卻水溫、電壓、頻率及轉速正常', category: '試運轉測試' },
+            { id: 'r11', title: '11. 運轉中異音、震動及排煙狀態', desc: '確認運轉平穩無異音、異常震動或排煙異常', category: '試運轉測試' }
+        ];
+
+        const WEEKLY_ITEMS_PANEL = [
+            { id: 'p1', title: '1. 主控盤指示燈號與儀表顯示檢查', desc: '確認市電正常、各機組待機燈號正常，無異常警報閃爍', category: '盤面狀態' },
+            { id: 'p2', title: '2. ATS 自動切換開關狀態與位置檢查', desc: '確認 ATS 處於正常市電供電側且切換模式設定在「自動」', category: '切換開關' },
+            { id: 'p3', title: '3. 直流控制電源與充電機狀態檢查', desc: '確認控制盤內 DC 控制電源電壓正常，無接地或欠壓故障', category: '控制電源' },
+            { id: 'p4', title: '4. 並聯系統與選擇開關位置確認', desc: '確認並聯控制模組無異常代碼，主/備用機組順序設定正確', category: '並聯控制' },
+            { id: 'p5', title: '5. 盤體外觀、門鎖及內部無異味/異音', desc: '檢視控制盤體清潔無積塵、無焦味或異常電磁嗡嗡聲', category: '環境安全' }
+        ];
+
+        const UNIT_INFO = {
+            'MAIN_B1_3':    { name: '總院大樓 B1F 三期 柴油發電機', short: '總院大樓 B1F 三期', items: WEEKLY_ITEMS_MAIN_HOSPITAL, isGen: true },
+            'MAIN_8F_1':    { name: '總院大樓 8F 一期 柴油發電機',  short: '總院大樓 8F 一期',  items: WEEKLY_ITEMS_MAIN_HOSPITAL, isGen: true },
+            'MAIN_8F_2':    { name: '總院大樓 8F 二期 柴油發電機',  short: '總院大樓 8F 二期',  items: WEEKLY_ITEMS_MAIN_HOSPITAL, isGen: true },
+            'MATERNAL_B1':  { name: '婦幼大樓 B1F 柴油發電機',      short: '婦幼大樓 B1F',      items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'OPD_RF':       { name: '門診大樓 RF 柴油發電機',       short: '門診大樓 RF',       items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'EYE_1F':       { name: '眼科大樓 1F 柴油發電機',       short: '眼科大樓 1F',       items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'HEALTH_RF':    { name: '健檢大樓 RF 柴油發電機',       short: '健檢大樓 RF',       items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'YANPING_A_B1': { name: '延平大樓(A) B1F 柴油發電機',   short: '延平大樓(A) B1F',   items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'YANPING_B_B1': { name: '延平大樓(B) B1F 柴油發電機',   short: '延平大樓(B) B1F',   items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'NANPING_A_RF': { name: '南平大樓(A) RF 柴油發電機',    short: '南平大樓(A) RF',    items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'NANPING_B_RF': { name: '南平大樓(B) RF 柴油發電機',    short: '南平大樓(B) RF',    items: WEEKLY_ITEMS_BRANCH_BLDG, isGen: true },
+            'MED5_RF':      { name: '第五醫療 RF 柴油發電機',       short: '第五醫療 RF',       items: WEEKLY_ITEMS_RESEARCH_MED5, isGen: true },
+            'RESEARCH_RF':  { name: '研究大樓 RF 柴油發電機',       short: '研究大樓 RF',       items: WEEKLY_ITEMS_RESEARCH_MED5, isGen: true }
+        };
+
+        // 應用程式狀態
+        let currentUnit = 'MAIN_8F_1';
+        let checkStates = {}; // { itemId: { status: 'normal' | 'abnormal' | null, note: '' } }
+        let selectedWorkTags = []; // ['定期保養', '故障維修', '柴油補油']
+        let weeklyPhotos = [];     // 每週巡檢照片 (最多 4 張)
+        let uploadedPhotos = [];   // 保養/維修/補油照片 (最多 6 張)
+        let savedRecords = [];     // 每週巡檢紀錄
+        let savedWorkRecords = []; // 保養 / 維修 / 補油紀錄
+        let activeHistoryTab = 'weekly'; // 'weekly' | 'work'
+
+        // 初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            // 設定今日日期
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('inspectionDate').value = today;
+            document.getElementById('currentDateDisplay').textContent = today.replace(/-/g, '/');
+
+            // 讀取儲存的巡檢人員姓名 (方便每週重複使用)
+            const savedInspector = localStorage.getItem('med1_gen_inspector');
+            if (savedInspector) {
+                const inspectorSelect = document.getElementById('inspectorName');
+                // 確認該人員仍在名冊內才自動帶入
+                if ([...inspectorSelect.options].some(opt => opt.value === savedInspector)) {
+                    inspectorSelect.value = savedInspector;
+                }
+            }
+
+            // 讀取歷史紀錄
+            loadHistoryFromStorage();
+
+            // 檢查網址是否有 QR Code 帶入的機組參數 (?unit=MAIN_8F_1 等)
+            const urlParams = new URLSearchParams(window.location.search);
+            const unitParam = urlParams.get('unit');
+            if (unitParam && UNIT_INFO[unitParam.toUpperCase()]) {
+                selectUnit(unitParam.toUpperCase());
+                showToast(`已透過 QR Code 自動載入：${UNIT_INFO[unitParam.toUpperCase()].short}`);
+            } else {
+                selectUnit('MAIN_8F_1');
+            }
+        });
+
+        // 切換巡檢設備
+        function selectUnit(unitKey) {
+            currentUnit = unitKey;
+            const info = UNIT_INFO[unitKey];
+
+            // 同步下拉選單選中狀態
+            const unitSelect = document.getElementById('unitSelect');
+            if (unitSelect) {
+                unitSelect.value = unitKey;
+            }
+
+            // 更新標題與顯示/隱藏發電機數值抄錄區
+            document.getElementById('currentUnitTitle').textContent = `${info.name} (每週保養項目)`;
+            const telemetrySec = document.getElementById('telemetrySection');
+            const autoSwitchSec = document.getElementById('autoSwitchSection');
+            if (info.isGen) {
+                telemetrySec.classList.remove('hidden');
+                autoSwitchSec.classList.remove('hidden');
+            } else {
+                telemetrySec.classList.add('hidden');
+                autoSwitchSec.classList.add('hidden');
+            }
+
+            // 重置 AUTO 確認勾選框
+            document.getElementById('autoSwitchConfirm').checked = false;
+
+            // 初始化該機組的檢查狀態
+            checkStates = {};
+            info.items.forEach(item => {
+                checkStates[item.id] = { status: null, note: '' };
+            });
+
+            renderChecklist();
+            updateProgress();
+        }
+
+        // 渲染檢查項目清單
+        function renderChecklist() {
+            const container = document.getElementById('checklistContainer');
+            const items = UNIT_INFO[currentUnit].items;
+            container.innerHTML = '';
+
+            items.forEach(item => {
+                const state = checkStates[item.id];
+                const isNormal = state.status === 'normal';
+                const isAbnormal = state.status === 'abnormal';
+
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-2xl p-3.5 shadow-sm border transition-all ${
+                    isAbnormal ? 'border-rose-300 bg-rose-50/30' : 
+                    isNormal ? 'border-emerald-200' : 'border-slate-200/80'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex-1">
+                            <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 mb-1">${item.category}</span>
+                            <h3 class="text-sm font-bold text-slate-800 leading-snug">${item.title}</h3>
+                            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">${item.desc}</p>
+                        </div>
+                        
+                        <!-- 正常 / 異常 雙按鈕 -->
+                        <div class="flex items-center space-x-1.5 shrink-0 pt-1">
+                            <button type="button" onclick="setItemStatus('${item.id}', 'normal')" 
+                                class="px-3 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1 btn-press ${
+                                    isNormal 
+                                    ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30' 
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }">
+                                <span>正常</span>
+                            </button>
+                            <button type="button" onclick="setItemStatus('${item.id}', 'abnormal')" 
+                                class="px-3 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1 btn-press ${
+                                    isAbnormal 
+                                    ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/30' 
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }">
+                                <span>異常</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 若點選異常，展開單項異常說明輸入框 -->
+                    <div id="note-box-${item.id}" class="${isAbnormal ? 'mt-3 pt-2.5 border-t border-rose-200/60' : 'hidden'}">
+                        <input type="text" 
+                            value="${state.note}" 
+                            oninput="updateItemNote('${item.id}', this.value)"
+                            placeholder="請簡述此項異常狀況 (例如：副水箱水位偏低已補水)..." 
+                            class="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-xs text-rose-900 placeholder-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 設定單一檢查項目狀態 ('normal' | 'abnormal')
+        function setItemStatus(itemId, status) {
+            if (!checkStates[itemId]) return;
+            checkStates[itemId].status = status;
+            renderChecklist();
+            updateProgress();
+        }
+
+        // 更新單一檢查項目的異常備註
+        function updateItemNote(itemId, noteValue) {
+            if (!checkStates[itemId]) return;
+            checkStates[itemId].note = noteValue;
+        }
+
+        // 一鍵將目前機組所有項目設為「正常」
+        function markAllNormal() {
+            const items = UNIT_INFO[currentUnit].items;
+            items.forEach(item => {
+                checkStates[item.id] = { status: 'normal', note: '' };
+            });
+            renderChecklist();
+            updateProgress();
+            showToast('已將全部檢查項目設為「正常」');
+        }
+
+        // 更新巡檢完成進度條與文字
+        function updateProgress() {
+            const items = UNIT_INFO[currentUnit].items;
+            const total = items.length;
+            const completed = items.filter(item => checkStates[item.id] && checkStates[item.id].status !== null).length;
+            const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            const progressText = document.getElementById('progressText');
+            const progressBar = document.getElementById('progressBar');
+            if (progressText) progressText.textContent = `已完成 ${completed} / ${total} 項檢查`;
+            if (progressBar) progressBar.style.width = `${pct}%`;
+        }
+
+        // 切換「保養 / 維修 / 補油」作業標籤選取狀態
+        function toggleWorkTag(tagName) {
+            const idx = selectedWorkTags.indexOf(tagName);
+            if (idx > -1) {
+                selectedWorkTags.splice(idx, 1);
+            } else {
+                selectedWorkTags.push(tagName);
+            }
+
+            // 更新按鈕視覺樣式
+            document.querySelectorAll('.work-tag').forEach(btn => {
+                const btnTag = btn.getAttribute('data-tag');
+                const isSelected = selectedWorkTags.includes(btnTag);
+                if (isSelected) {
+                    btn.className = 'work-tag px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white border border-sky-700 shadow-sm transition btn-press';
+                } else {
+                    btn.className = 'work-tag px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-transparent transition btn-press';
+                }
+            });
+
+            // 勾選「柴油補油」時展開補油公升數輸入框
+            const fuelRefillBox = document.getElementById('fuelRefillBox');
+            if (fuelRefillBox) {
+                if (selectedWorkTags.includes('柴油補油')) {
+                    fuelRefillBox.classList.remove('hidden');
+                } else {
+                    fuelRefillBox.classList.add('hidden');
+                    document.getElementById('fuelRefillLiters').value = '';
+                }
+            }
+        }
+
+        // 觸發每週巡檢手機相機/相簿選擇 (最多 4 張)
+        function triggerWeeklyPhotoInput() {
+            if (weeklyPhotos.length >= 4) {
+                showToast('每週巡檢最多上傳 4 張照片', true);
+                return;
+            }
+            document.getElementById('weeklyPhotoInput').click();
+        }
+
+        // 處理每週巡檢圖片上傳並自動壓縮
+        async function handleWeeklyPhotoUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            const remainingSlots = 4 - weeklyPhotos.length;
+            const filesToProcess = files.slice(0, remainingSlots);
+
+            if (files.length > remainingSlots) {
+                showToast(`已達上限，僅載入前 ${remainingSlots} 張照片`, true);
+            }
+
+            for (const file of filesToProcess) {
+                if (!file.type.startsWith('image/')) continue;
+                try {
+                    const compressedDataUrl = await compressImage(file, 900, 0.72);
+                    weeklyPhotos.push(compressedDataUrl);
+                } catch (err) {
+                    showToast('圖片處理失敗，請重試', true);
+                }
+            }
+
+            event.target.value = '';
+            renderWeeklyPhotoPreviews();
+        }
+
+        // 渲染每週巡檢已上傳照片縮圖預覽
+        function renderWeeklyPhotoPreviews() {
+            const grid = document.getElementById('weeklyPhotoPreviewGrid');
+            const addBtn = document.getElementById('addWeeklyPhotoBtn');
+            document.getElementById('weeklyPhotoCountText').textContent = `已選 ${weeklyPhotos.length} / 4 張`;
+
+            grid.querySelectorAll('.weekly-photo-thumb-item').forEach(el => el.remove());
+
+            weeklyPhotos.forEach((src, index) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'weekly-photo-thumb-item relative aspect-square rounded-xl overflow-hidden border border-slate-200 shadow-sm group';
+                wrapper.innerHTML = `
+                    <img src="${src}" onclick="openImageViewer('${src}')" class="w-full h-full object-cover cursor-pointer">
+                    <button type="button" onclick="removeWeeklyPhoto(${index})" class="absolute top-1 right-1 w-5 h-5 bg-slate-900/75 hover:bg-rose-600 text-white rounded-full text-xs flex items-center justify-center shadow">
+                        ✕
+                    </button>
+                `;
+                grid.insertBefore(wrapper, addBtn);
+            });
+
+            if (weeklyPhotos.length >= 4) {
+                addBtn.classList.add('hidden');
+            } else {
+                addBtn.classList.remove('hidden');
+            }
+        }
+
+        // 移除單張每週巡檢照片
+        function removeWeeklyPhoto(index) {
+            weeklyPhotos.splice(index, 1);
+            renderWeeklyPhotoPreviews();
+        }
+
+        // 觸發手機相機/相簿選擇 (保養/維修/補油最多 6 張)
+        function triggerPhotoInput() {
+            if (uploadedPhotos.length >= 6) {
+                showToast('保養 / 維修 / 補油最多上傳 6 張照片', true);
+                return;
+            }
+            document.getElementById('photoInput').click();
+        }
+
+        // 處理圖片上傳並自動壓縮 (節省手機儲存空間)
+        async function handlePhotoUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            const remainingSlots = 6 - uploadedPhotos.length;
+            const filesToProcess = files.slice(0, remainingSlots);
+
+            if (files.length > remainingSlots) {
+                showToast(`已達上限，僅載入前 ${remainingSlots} 張照片`, true);
+            }
+
+            for (const file of filesToProcess) {
+                if (!file.type.startsWith('image/')) continue;
+                try {
+                    const compressedDataUrl = await compressImage(file, 900, 0.72);
+                    uploadedPhotos.push(compressedDataUrl);
+                } catch (err) {
+                    showToast('圖片處理失敗，請重試', true);
+                }
+            }
+
+            // 清空 input 以便重複選取同一張照片
+            event.target.value = '';
+            renderPhotoPreviews();
+        }
+
+        // 使用 Canvas 壓縮圖片
+        function compressImage(file, maxDimension, quality) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > height && width > maxDimension) {
+                            height = Math.round((height * maxDimension) / width);
+                            width = maxDimension;
+                        } else if (height > maxDimension) {
+                            width = Math.round((width * maxDimension) / height);
+                            height = maxDimension;
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // 渲染已上傳照片縮圖預覽 (保養/維修/補油最多 6 張)
+        function renderPhotoPreviews() {
+            const grid = document.getElementById('photoPreviewGrid');
+            const addBtn = document.getElementById('addPhotoBtn');
+            document.getElementById('photoCountText').textContent = `已選 ${uploadedPhotos.length} / 6 張`;
+
+            // 移除舊的縮圖元素
+            grid.querySelectorAll('.photo-thumb-item').forEach(el => el.remove());
+
+            uploadedPhotos.forEach((src, index) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'photo-thumb-item relative aspect-square rounded-xl overflow-hidden border border-slate-200 shadow-sm group';
+                wrapper.innerHTML = `
+                    <img src="${src}" onclick="openImageViewer('${src}')" class="w-full h-full object-cover cursor-pointer">
+                    <button type="button" onclick="removePhoto(${index})" class="absolute top-1 right-1 w-5 h-5 bg-slate-900/75 hover:bg-rose-600 text-white rounded-full text-xs flex items-center justify-center shadow">
+                        ✕
+                    </button>
+                `;
+                grid.insertBefore(wrapper, addBtn);
+            });
+
+            // 若已滿 6 張則隱藏新增按鈕
+            if (uploadedPhotos.length >= 6) {
+                addBtn.classList.add('hidden');
+            } else {
+                addBtn.classList.remove('hidden');
+            }
+        }
+
+        // 移除單張已選照片
+        function removePhoto(index) {
+            uploadedPhotos.splice(index, 1);
+            renderPhotoPreviews();
+        }
+
+        // 開啟/關閉圖片全螢幕檢視
+        function openImageViewer(src) {
+            document.getElementById('viewerImage').src = src;
+            document.getElementById('imageViewerModal').classList.remove('hidden');
+        }
+
+        function closeImageViewer() {
+            document.getElementById('imageViewerModal').classList.add('hidden');
+            document.getElementById('viewerImage').src = '';
+        }
+
+        // 重置目前表單
+        function resetCurrentForm(silent = false) {
+            selectUnit(currentUnit);
+            document.getElementById('metricVoltageRS').value = '';
+            document.getElementById('metricVoltageST').value = '';
+            document.getElementById('metricVoltageTR').value = '';
+            document.getElementById('metricCurrentR').value = '';
+            document.getElementById('metricCurrentS').value = '';
+            document.getElementById('metricCurrentT').value = '';
+            document.getElementById('metricBattery').value = '';
+            document.getElementById('metricFreq').value = '';
+            document.getElementById('metricOilPressure').value = '';
+            document.getElementById('metricTemp').value = '';
+            document.getElementById('generalNotes').value = '';
+            document.getElementById('workNotes').value = '';
+            
+            // 重置作業標籤與照片
+            selectedWorkTags = [];
+            document.querySelectorAll('.work-tag').forEach(btn => {
+                btn.className = 'work-tag px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-transparent transition btn-press';
+            });
+            document.getElementById('fuelRefillBox').classList.add('hidden');
+            document.getElementById('fuelRefillLiters').value = '';
+            document.getElementById('autoSwitchConfirm').checked = false;
+            weeklyPhotos = [];
+            renderWeeklyPhotoPreviews();
+            uploadedPhotos = [];
+            renderPhotoPreviews();
+
+            if (!silent) {
+                showToast('已清空目前填寫內容');
+            }
+        }
+
+        // 儲存「保養 / 維修 / 補油」紀錄 (不與每週巡檢混雜)
+        function submitWorkRecord() {
+            const inspector = document.getElementById('inspectorName').value.trim();
+            const date = document.getElementById('inspectionDate').value;
+            const workNotes = document.getElementById('workNotes').value.trim();
+            const fuelLiters = selectedWorkTags.includes('柴油補油') ? document.getElementById('fuelRefillLiters').value.trim() : '';
+
+            if (!inspector) {
+                showToast('請先選擇「巡檢人員」！', true);
+                document.getElementById('inspectorName').focus();
+                return;
+            }
+
+            if (selectedWorkTags.length === 0) {
+                showToast('請至少勾選一項作業項目（定期保養 / 故障維修 / 柴油補油）！', true);
+                return;
+            }
+
+            localStorage.setItem('med1_gen_inspector', inspector);
+
+            const now = new Date();
+            const timeStr = now.toTimeString().slice(0, 5);
+
+            const workRecord = {
+                id: Date.now(),
+                date: date,
+                time: timeStr,
+                inspector: inspector,
+                unitKey: currentUnit,
+                unitName: UNIT_INFO[currentUnit].name,
+                unitShort: UNIT_INFO[currentUnit].short,
+                workTags: [...selectedWorkTags],
+                fuelLiters: fuelLiters,
+                workNotes: workNotes,
+                photos: [...uploadedPhotos]
+            };
+
+            savedWorkRecords.unshift(workRecord);
+            try {
+                localStorage.setItem('med1_gen_work_records', JSON.stringify(savedWorkRecords));
+            } catch (e) {
+                savedWorkRecords.shift();
+                showToast('手機暫存空間已滿！請先匯出並刪除部分舊紀錄後再儲存。', true);
+                return;
+            }
+
+            updateRecordCount();
+            showToast(`已儲存「${workRecord.unitShort}」${selectedWorkTags.join('、')} 紀錄！`);
+
+            // 清空保養/維修/補油表單欄位
+            selectedWorkTags = [];
+            uploadedPhotos = [];
+            renderPhotoPreviews();
+            document.querySelectorAll('.work-tag').forEach(btn => {
+                btn.className = 'work-tag px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 border border-transparent transition btn-press';
+            });
+            document.getElementById('fuelRefillBox').classList.add('hidden');
+            document.getElementById('fuelRefillLiters').value = '';
+            document.getElementById('workNotes').value = '';
+        }
+
+        // 提交並儲存每週巡檢紀錄
+        function submitInspection() {
+            const inspector = document.getElementById('inspectorName').value.trim();
+            const date = document.getElementById('inspectionDate').value;
+
+            if (!inspector) {
+                showToast('請先選擇「巡檢人員」！', true);
+                document.getElementById('inspectorName').focus();
+                return;
+            }
+
+            const items = UNIT_INFO[currentUnit].items;
+            const uncompleted = items.filter(item => checkStates[item.id].status === null);
+            if (uncompleted.length > 0) {
+                showToast(`尚有 ${uncompleted.length} 個項目未點選正常或異常！`, true);
+                return;
+            }
+
+            // 檢查發電機機組是否已勾選最下方的 AUTO 復歸確認
+            if (UNIT_INFO[currentUnit].isGen && !document.getElementById('autoSwitchConfirm').checked) {
+                showToast('請務必勾選最下方「測試完畢切換開關復歸『自動(AUTO)』」確認！', true);
+                document.getElementById('autoSwitchSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+
+            // 記憶巡檢人員姓名
+            localStorage.setItem('med1_gen_inspector', inspector);
+
+            // 彙整異常項目
+            const abnormalItems = [];
+            items.forEach(item => {
+                const st = checkStates[item.id];
+                if (st.status === 'abnormal') {
+                    abnormalItems.push({
+                        title: item.title,
+                        note: st.note || '未填寫說明'
+                    });
+                }
+            });
+
+            // 建立每週巡檢紀錄物件 (純粹記錄每週巡檢與儀表數值)
+            const now = new Date();
+            const timeStr = now.toTimeString().slice(0, 5);
+
+            const vRS = document.getElementById('metricVoltageRS').value.trim();
+            const vST = document.getElementById('metricVoltageST').value.trim();
+            const vTR = document.getElementById('metricVoltageTR').value.trim();
+            const voltage3P = (vRS || vST || vTR) ? `${vRS || '-'}/${vST || '-'}/${vTR || '-'}` : '-';
+
+            const cR = document.getElementById('metricCurrentR').value.trim();
+            const cS = document.getElementById('metricCurrentS').value.trim();
+            const cT = document.getElementById('metricCurrentT').value.trim();
+            const current3P = (cR || cS || cT) ? `${cR || '-'}/${cS || '-'}/${cT || '-'}` : '-';
+
+            const record = {
+                id: Date.now(),
+                date: date,
+                time: timeStr,
+                inspector: inspector,
+                unitKey: currentUnit,
+                unitName: UNIT_INFO[currentUnit].name,
+                unitShort: UNIT_INFO[currentUnit].short,
+                hasAbnormal: abnormalItems.length > 0,
+                abnormalItems: abnormalItems,
+                metrics: UNIT_INFO[currentUnit].isGen ? {
+                    voltage3P: voltage3P,
+                    current3P: current3P,
+                    battery: document.getElementById('metricBattery').value || '-',
+                    freq: document.getElementById('metricFreq').value || '-',
+                    oilPressure: document.getElementById('metricOilPressure').value || '-',
+                    temp: document.getElementById('metricTemp').value || '-'
+                } : null,
+                photos: [...weeklyPhotos],
+                generalNotes: document.getElementById('generalNotes').value.trim()
+            };
+
+            savedRecords.unshift(record);
+            try {
+                localStorage.setItem('med1_gen_records', JSON.stringify(savedRecords));
+            } catch (e) {
+                savedRecords.shift();
+                showToast('手機暫存空間已滿！請先匯出並刪除部分舊紀錄後再儲存。', true);
+                return;
+            }
+            updateRecordCount();
+
+            showToast(`「${record.unitShort}」每週巡檢紀錄已成功儲存！`);
+            
+            // 清空每週巡檢欄位，準備下一台機組
+            document.getElementById('metricVoltageRS').value = '';
+            document.getElementById('metricVoltageST').value = '';
+            document.getElementById('metricVoltageTR').value = '';
+            document.getElementById('metricCurrentR').value = '';
+            document.getElementById('metricCurrentS').value = '';
+            document.getElementById('metricCurrentT').value = '';
+            document.getElementById('metricBattery').value = '';
+            document.getElementById('metricFreq').value = '';
+            document.getElementById('metricOilPressure').value = '';
+            document.getElementById('metricTemp').value = '';
+            document.getElementById('generalNotes').value = '';
+            document.getElementById('autoSwitchConfirm').checked = false;
+            weeklyPhotos = [];
+            renderWeeklyPhotoPreviews();
+
+            // 自動切換至下一個棟別，方便人員連續巡檢
+            const unitOrder = Object.keys(UNIT_INFO);
+            const nextIdx = unitOrder.indexOf(currentUnit) + 1;
+            if (nextIdx < unitOrder.length) {
+                setTimeout(() => {
+                    selectUnit(unitOrder[nextIdx]);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }, 800);
+            } else {
+                setTimeout(() => {
+                    switchHistoryTab('weekly');
+                    toggleHistoryView();
+                }, 800);
+            }
+        }
+
+        // 載入歷史紀錄 (每週巡檢 + 保養/維修/補油分開讀取)
+        function loadHistoryFromStorage() {
+            try {
+                const data = localStorage.getItem('med1_gen_records');
+                savedRecords = data ? JSON.parse(data) : [];
+            } catch (e) {
+                savedRecords = [];
+            }
+
+            try {
+                const workData = localStorage.getItem('med1_gen_work_records');
+                savedWorkRecords = workData ? JSON.parse(workData) : [];
+            } catch (e) {
+                savedWorkRecords = [];
+            }
+
+            updateRecordCount();
+        }
+
+        function updateRecordCount() {
+            const totalCount = savedRecords.length + savedWorkRecords.length;
+            document.getElementById('recordCount').textContent = totalCount;
+            const weeklyTabCount = document.getElementById('weeklyTabCount');
+            const workTabCount = document.getElementById('workTabCount');
+            if (weeklyTabCount) weeklyTabCount.textContent = savedRecords.length;
+            if (workTabCount) workTabCount.textContent = savedWorkRecords.length;
+        }
+
+        // 切換歷史紀錄分頁 ('weekly' | 'work')
+        function switchHistoryTab(tab) {
+            activeHistoryTab = tab;
+            const weeklyBtn = document.getElementById('tabWeeklyRecords');
+            const workBtn = document.getElementById('tabWorkRecords');
+            const exportLabel = document.getElementById('exportCsvBtnLabel');
+
+            if (tab === 'weekly') {
+                weeklyBtn.className = 'py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+                workBtn.className = 'py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+                exportLabel.textContent = '匯出每週巡檢 CSV';
+            } else {
+                workBtn.className = 'py-2 rounded-xl text-xs font-bold bg-white text-sky-700 shadow-sm transition';
+                weeklyBtn.className = 'py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+                exportLabel.textContent = '匯出保養維修補油 CSV';
+            }
+            renderHistoryList();
+        }
+
+        // 切換巡檢畫面與歷史紀錄畫面
+        function toggleHistoryView() {
+            const inspView = document.getElementById('inspectionView');
+            const histView = document.getElementById('historyView');
+            const bottomBar = document.getElementById('bottomActionBar');
+
+            if (histView.classList.contains('hidden')) {
+                inspView.classList.add('hidden');
+                bottomBar.classList.add('hidden');
+                histView.classList.remove('hidden');
+                switchHistoryTab(activeHistoryTab);
+            } else {
+                histView.classList.add('hidden');
+                inspView.classList.remove('hidden');
+                bottomBar.classList.remove('hidden');
+            }
+        }
+
+        // 渲染歷史紀錄列表 (依目前分頁顯示每週巡檢或保養/維修/補油紀錄)
+        function renderHistoryList() {
+            const container = document.getElementById('historyListContainer');
+
+            if (activeHistoryTab === 'work') {
+                if (savedWorkRecords.length === 0) {
+                    container.innerHTML = `
+                        <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+                            <p class="text-sm font-medium text-slate-500">尚無「保養 / 維修 / 補油」紀錄</p>
+                            <p class="text-xs text-slate-400 mt-1">於巡檢表單中填寫作業項目與照片後單獨儲存，紀錄將顯示於此</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = savedWorkRecords.map(rec => `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-sky-200/90 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800">
+                                    作業紀錄
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-800">${rec.unitName}</h3>
+                            </div>
+                            <button onclick="deleteWorkRecord(${rec.id})" class="text-xs text-slate-400 hover:text-rose-500 px-1.5 py-0.5">刪除</button>
+                        </div>
+
+                        <div class="text-xs text-slate-500 flex items-center justify-between border-b border-slate-100 pb-2">
+                            <span>人員：<strong class="text-slate-700">${rec.inspector}</strong></span>
+                            <span>${rec.date} ${rec.time}</span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${(rec.workTags || []).map(tag => `
+                                <span class="px-2.5 py-0.5 bg-sky-50 text-sky-700 border border-sky-200 rounded-md text-xs font-bold">
+                                    ${tag}${tag === '柴油補油' && rec.fuelLiters ? ` (${rec.fuelLiters} L)` : ''}
+                                </span>
+                            `).join('')}
+                        </div>
+
+                        ${rec.workNotes ? `
+                            <p class="text-xs text-slate-700 bg-slate-50 px-2.5 py-2 rounded-xl">說明：${rec.workNotes}</p>
+                        ` : ''}
+
+                        ${(rec.photos && rec.photos.length > 0) ? `
+                            <div>
+                                <p class="text-[11px] font-medium text-slate-500 mb-1.5">現場紀錄照片 (點擊可放大)：</p>
+                                <div class="grid grid-cols-4 gap-2">
+                                    ${rec.photos.map(photoSrc => `
+                                        <div class="aspect-square rounded-xl overflow-hidden border border-slate-200">
+                                            <img src="${photoSrc}" onclick="openImageViewer('${photoSrc}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition">
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <!-- 最終主管 (2170 黃維謀) 確認簽核區 -->
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+                            ${rec.supervisorApproved ? `
+                                <div class="flex items-center space-x-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-xl w-full justify-between">
+                                    <span class="flex items-center space-x-1">
+                                        <span>✅ 最終主管已確認：2170 黃維謀</span>
+                                    </span>
+                                    <span class="text-[10px] font-normal text-indigo-500">${rec.supervisorApprovedTime || ''}</span>
+                                </div>
+                            ` : `
+                                <span class="text-xs text-slate-400">最終主管：尚未確認</span>
+                                <button type="button" onclick="approveBySupervisor(${rec.id}, 'work')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition btn-press">
+                                    ✍️ 2170 黃維謀 確認簽核
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `).join('');
+                return;
+            }
+
+            // 每週巡檢紀錄列表
+            if (savedRecords.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+                        <p class="text-sm font-medium text-slate-500">尚無任何每週巡檢紀錄</p>
+                        <p class="text-xs text-slate-400 mt-1">完成每週巡檢並儲存後，紀錄將會顯示於此處</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = savedRecords.map(rec => `
+                <div class="bg-white rounded-2xl p-4 shadow-sm border ${rec.hasAbnormal ? 'border-rose-300' : 'border-slate-200/80'} space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${rec.hasAbnormal ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                ${rec.hasAbnormal ? '發現異常' : '全數正常'}
+                            </span>
+                            <h3 class="text-sm font-bold text-slate-800">${rec.unitName}</h3>
+                        </div>
+                        <button onclick="deleteRecord(${rec.id})" class="text-xs text-slate-400 hover:text-rose-500 px-1.5 py-0.5">刪除</button>
+                    </div>
+                    
+                    <div class="text-xs text-slate-500 flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span>巡檢人：<strong class="text-slate-700">${rec.inspector}</strong></span>
+                        <span>${rec.date} ${rec.time}</span>
+                    </div>
+
+                    ${rec.metrics ? `
+                        <div class="grid grid-cols-2 gap-1.5 bg-slate-50 p-2 rounded-xl text-[11px] text-slate-600">
+                            <div>三相電壓: <strong class="text-slate-800">${rec.metrics.voltage3P || rec.metrics.voltage || '-'}</strong> V</div>
+                            <div>三相電流: <strong class="text-slate-800">${rec.metrics.current3P || '-'}</strong> A</div>
+                            <div>電瓶電壓: <strong class="text-slate-800">${rec.metrics.battery}</strong> V</div>
+                            <div>輸出頻率: <strong class="text-slate-800">${rec.metrics.freq}</strong> Hz</div>
+                            <div>機油壓力: <strong class="text-slate-800">${rec.metrics.oilPressure}</strong></div>
+                            <div>冷卻水溫: <strong class="text-slate-800">${rec.metrics.temp}</strong> °C</div>
+                        </div>
+                    ` : ''}
+
+                    ${rec.hasAbnormal ? `
+                        <div class="bg-rose-50 rounded-xl p-2.5 space-y-1">
+                            <p class="text-xs font-bold text-rose-700">異常項目明細：</p>
+                            ${rec.abnormalItems.map(ab => `
+                                <p class="text-xs text-rose-800">• ${ab.title}：<span class="underline">${ab.note}</span></p>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    ${rec.generalNotes ? `
+                        <p class="text-xs text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg">備註：${rec.generalNotes}</p>
+                    ` : ''}
+
+                    ${(rec.photos && rec.photos.length > 0) ? `
+                        <div>
+                            <p class="text-[11px] font-medium text-slate-500 mb-1.5">每週巡檢照片 (點擊可放大)：</p>
+                            <div class="grid grid-cols-4 gap-2">
+                                ${rec.photos.map(photoSrc => `
+                                    <div class="aspect-square rounded-xl overflow-hidden border border-slate-200">
+                                        <img src="${photoSrc}" onclick="openImageViewer('${photoSrc}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition">
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- 最終主管 (2170 黃維謀) 確認簽核區 -->
+                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+                        ${rec.supervisorApproved ? `
+                            <div class="flex items-center space-x-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-xl w-full justify-between">
+                                <span class="flex items-center space-x-1">
+                                    <span>✅ 最終主管已確認：2170 黃維謀</span>
+                                </span>
+                                <span class="text-[10px] font-normal text-indigo-500">${rec.supervisorApprovedTime || ''}</span>
+                            </div>
+                        ` : `
+                            <span class="text-xs text-slate-400">最終主管：尚未確認</span>
+                            <button type="button" onclick="approveBySupervisor(${rec.id}, 'weekly')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition btn-press">
+                                ✍️ 2170 黃維謀 確認簽核
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 最終主管 (2170 黃維謀) 確認簽核 (支援每週巡檢與保養/維修/補油分開簽核)
+        function approveBySupervisor(id, type = 'weekly') {
+            const list = type === 'work' ? savedWorkRecords : savedRecords;
+            const target = list.find(r => r.id === id);
+            if (!target) return;
+
+            const now = new Date();
+            const approveTime = `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`;
+            target.supervisorApproved = true;
+            target.supervisorName = '2170 黃維謀';
+            target.supervisorApprovedTime = approveTime;
+
+            if (type === 'work') {
+                localStorage.setItem('med1_gen_work_records', JSON.stringify(savedWorkRecords));
+            } else {
+                localStorage.setItem('med1_gen_records', JSON.stringify(savedRecords));
+            }
+            renderHistoryList();
+            showToast('已完成最終主管（2170 黃維謀）確認簽核！');
+        }
+
+        // 刪除單筆每週巡檢紀錄
+        function deleteRecord(id) {
+            savedRecords = savedRecords.filter(r => r.id !== id);
+            localStorage.setItem('med1_gen_records', JSON.stringify(savedRecords));
+            updateRecordCount();
+            renderHistoryList();
+            showToast('已刪除該筆每週巡檢紀錄');
+        }
+
+        // 刪除單筆保養/維修/補油紀錄
+        function deleteWorkRecord(id) {
+            savedWorkRecords = savedWorkRecords.filter(r => r.id !== id);
+            localStorage.setItem('med1_gen_work_records', JSON.stringify(savedWorkRecords));
+            updateRecordCount();
+            renderHistoryList();
+            showToast('已刪除該筆保養/維修/補油紀錄');
+        }
+
+        // 匯出為 Excel 相容 CSV 檔案 (依目前分頁分開匯出)
+        function exportToCSV() {
+            const today = new Date().toISOString().split('T')[0];
+
+            if (activeHistoryTab === 'work') {
+                if (savedWorkRecords.length === 0) {
+                    showToast('目前沒有可匯出的保養/維修/補油紀錄', true);
+                    return;
+                }
+                let csvContent = '\uFEFF';
+                csvContent += '日期,時間,設備名稱,人員,作業項目(保養/維修/補油),補油量(L),照片張數,內容說明,最終主管確認(2170黃維謀)\n';
+
+                savedWorkRecords.forEach(r => {
+                    const workTagsStr = (r.workTags || []).join('、');
+                    const fuelStr = r.fuelLiters || '-';
+                    const photoCount = r.photos ? r.photos.length : 0;
+                    const noteStr = (r.workNotes || '').replace(/,/g, '，').replace(/\n/g, ' ');
+                    const supervisorStatus = r.supervisorApproved ? `已確認 (${r.supervisorName || '2170 黃維謀'} ${r.supervisorApprovedTime || ''})` : '待確認';
+                    csvContent += `${r.date},${r.time},${r.unitName},${r.inspector},"${workTagsStr}",${fuelStr},${photoCount},"${noteStr}","${supervisorStatus}"\n`;
+                });
+
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', `醫療一期_發電機保養維修補油紀錄_${today}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('已下載保養/維修/補油 CSV 報表');
+                return;
+            }
+
+            if (savedRecords.length === 0) {
+                showToast('目前沒有可匯出的每週巡檢紀錄', true);
+                return;
+            }
+
+            // 加上 BOM 確保 Excel 開啟中文不亂碼
+            let csvContent = '\uFEFF';
+            csvContent += '巡檢日期,時間,設備名稱,巡檢人員,巡檢結果,三相發電電壓(R-S/S-T/T-R V),三相電流(R/S/T A),電瓶電壓(V),頻率(Hz),機油壓力,冷卻水溫(°C),巡檢照片張數,異常明細與備註,最終主管確認(2170黃維謀)\n';
+
+            savedRecords.forEach(r => {
+                const status = r.hasAbnormal ? '異常' : '正常';
+                const m = r.metrics || { voltage3P: '-', current3P: '-', battery: '-', freq: '-', oilPressure: '-', temp: '-' };
+                const vText = m.voltage3P || m.voltage || '-';
+                const cText = m.current3P || '-';
+                const weeklyPhotoCount = r.photos ? r.photos.length : 0;
+                const abText = r.abnormalItems.map(a => `${a.title}(${a.note})`).join('; ');
+                const fullNote = [abText, r.generalNotes].filter(Boolean).join(' | ').replace(/,/g, '，').replace(/\n/g, ' ');
+                const supervisorStatus = r.supervisorApproved ? `已確認 (${r.supervisorName || '2170 黃維謀'} ${r.supervisorApprovedTime || ''})` : '待確認';
+
+                csvContent += `${r.date},${r.time},${r.unitName},${r.inspector},${status},"${vText}","${cText}",${m.battery},${m.freq},${m.oilPressure},${m.temp},${weeklyPhotoCount},"${fullNote}","${supervisorStatus}"\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `醫療一期_發電機每週巡檢紀錄_${today}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('已下載每週巡檢 CSV 報表檔案');
+        }
+
+        // 複製文字摘要方便貼到 LINE 工作群組回報 (依目前分頁分開產生)
+        function copySummaryText() {
+            if (activeHistoryTab === 'work') {
+                if (savedWorkRecords.length === 0) {
+                    showToast('目前沒有可複製的保養/維修/補油紀錄', true);
+                    return;
+                }
+                const latestDate = savedWorkRecords[0].date;
+                const todayWork = savedWorkRecords.filter(r => r.date === latestDate);
+
+                let text = `【全院區-發電機保養/維修/補油回報】\n日期：${latestDate}\n------------------\n`;
+                todayWork.forEach(r => {
+                    const fuelInfo = r.fuelLiters ? ` (${r.fuelLiters}L)` : '';
+                    text += `▪ ${r.unitShort} [${r.inspector}]：${(r.workTags || []).join('、')}${fuelInfo}\n`;
+                    if (r.photos && r.photos.length > 0) {
+                        text += `   ↳ 已附現場照片：${r.photos.length} 張\n`;
+                    }
+                    if (r.workNotes) {
+                        text += `   ↳ 說明：${r.workNotes}\n`;
+                    }
+                    text += `   ↳ 最終主管確認：${r.supervisorApproved ? `✅ 2170 黃維謀 (${r.supervisorApprovedTime || ''})` : '⏳ 待確認'}\n`;
+                });
+                text += `------------------`;
+
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('已複製保養/維修/補油回報文字！');
+                } catch (err) {
+                    showToast('複製失敗，請手動匯出 CSV', true);
+                }
+                document.body.removeChild(textArea);
+                return;
+            }
+
+            if (savedRecords.length === 0) {
+                showToast('目前沒有可複製的每週巡檢紀錄', true);
+                return;
+            }
+
+            // 取得最新一天的所有紀錄
+            const latestDate = savedRecords[0].date;
+            const todayRecords = savedRecords.filter(r => r.date === latestDate);
+
+            let text = `【全院區-柴油發電機每週巡檢回報】\n日期：${latestDate}\n巡檢人：${todayRecords[0].inspector}\n------------------\n`;
+            todayRecords.forEach(r => {
+                const statusIcon = r.hasAbnormal ? '❌異常' : '✅正常';
+                text += `▪ ${r.unitShort}：${statusIcon}`;
+                if (r.metrics) {
+                    const vDisplay = r.metrics.voltage3P || r.metrics.voltage || '-';
+                    const cDisplay = r.metrics.current3P || '-';
+                    text += ` (電壓:${vDisplay}V / 電流:${cDisplay}A / 電瓶:${r.metrics.battery}V)`;
+                }
+                text += `\n`;
+                if (r.hasAbnormal) {
+                    r.abnormalItems.forEach(ab => {
+                        text += `   ↳ ${ab.title}：${ab.note}\n`;
+                    });
+                }
+                if (r.photos && r.photos.length > 0) {
+                    text += `   ↳ 已附巡檢照片：${r.photos.length} 張\n`;
+                }
+                if (r.generalNotes) {
+                    text += `   ↳ 備註：${r.generalNotes}\n`;
+                }
+                text += `   ↳ 最終主管確認：${r.supervisorApproved ? `✅ 2170 黃維謀 (${r.supervisorApprovedTime || ''})` : '⏳ 待確認'}\n`;
+            });
+            text += `------------------\n※ 測試完畢開關皆已復歸 AUTO。`;
+
+            // 使用 textarea 執行複製 (相容 iFrame 環境)
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製每週巡檢回報文字，可直接貼上至 LINE 群組！');
+            } catch (err) {
+                showToast('複製失敗，請手動匯出 CSV', true);
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // QR Code 彈窗控制
+        function openQrModal() {
+            document.getElementById('qrModal').classList.remove('hidden');
+            generateUnitQr(currentUnit);
+        }
+
+        function closeQrModal() {
+            document.getElementById('qrModal').classList.add('hidden');
+        }
+
+        function generateUnitQr(unitKey) {
+            // 同步彈窗內的下拉選單
+            const qrSelect = document.getElementById('qrUnitSelect');
+            if (qrSelect) {
+                qrSelect.value = unitKey;
+            }
+
+            // 產生帶有 ?unit=參數 的當前網址
+            const baseUrl = window.location.href.split('?')[0];
+            const targetUrl = `${baseUrl}?unit=${unitKey}`;
+
+            const container = document.getElementById('qrcodeContainer');
+            container.innerHTML = '';
+            new QRCode(container, {
+                text: targetUrl,
+                width: 160,
+                height: 160,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            document.getElementById('qrLabel').textContent = UNIT_INFO[unitKey].name;
+        }
+
+        // 顯示底部/頂部提示訊息
+        let toastTimeout;
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toastNotification');
+            const content = document.getElementById('toastContent');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+
+            msg.textContent = message;
+            if (isError) {
+                content.className = 'bg-rose-600 text-white px-4 py-2.5 rounded-full shadow-lg text-xs font-bold flex items-center space-x-2';
+                icon.textContent = '!';
+            } else {
+                content.className = 'bg-slate-800 text-white px-4 py-2.5 rounded-full shadow-lg text-xs font-medium flex items-center space-x-2';
+                icon.textContent = '✓';
+            }
+
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
